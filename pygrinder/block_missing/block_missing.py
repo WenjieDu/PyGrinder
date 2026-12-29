@@ -124,10 +124,12 @@ def block_missing(
         The width of the mask block.
 
     feature_idx :
-        The indices of features for missing block to star with.
+        Optional nonempty list of starting feature indices, from 0 to
+        ``n_features - block_width`` inclusive.
 
     step_idx :
-        The indices of steps for a missing block to start with.
+        Optional nonempty list of starting time steps, from 0 to
+        ``n_steps - block_len`` inclusive.
 
     Returns
     -------
@@ -149,19 +151,16 @@ def block_missing(
     if feature_idx is not None:
         assert isinstance(feature_idx, list), f"`feature_idx` must be type of list, but got {type(feature_idx)}"
 
-        assert max(feature_idx) <= n_features, (
-            f"values in `feature_idx` must be <= {n_features}, but got {max(feature_idx)}"
-        )
+        if not feature_idx or min(feature_idx) < 0 or max(feature_idx) > n_features - block_width:
+            raise ValueError(f"`feature_idx` must contain start indices in [0, {n_features - block_width}]")
     else:
         feature_idx = list(range(n_features - block_width + 1))
 
     if step_idx is not None:
         assert isinstance(step_idx, list), f"`step_idx` must be type of list, but got {type(step_idx)}"
 
-        assert max(step_idx) <= n_steps, f"values in `step_idx` must be <= {n_steps}, but got {max(step_idx)}"
-        assert n_steps - max(step_idx) >= block_len, (
-            f"n_steps - max(step_idx) must be >= block_len, but got {n_steps - max(step_idx)}"
-        )
+        if not step_idx or min(step_idx) < 0 or max(step_idx) > n_steps - block_len:
+            raise ValueError(f"`step_idx` must contain start indices in [0, {n_steps - block_len}]")
     else:
         step_idx = list(range(n_steps - block_len + 1))
 

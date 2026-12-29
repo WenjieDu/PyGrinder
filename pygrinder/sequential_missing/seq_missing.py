@@ -115,10 +115,12 @@ def seq_missing(
         The length of missing sequence.
 
     feature_idx :
-        The indices of features for missing sequences to be corrupted.
+        Optional nonempty list of feature indices, from 0 to
+        ``n_features - 1`` inclusive.
 
     step_idx :
-        The indices of steps for a missing sequence to start with.
+        Optional nonempty list of starting time steps, from 0 to
+        ``n_steps - seq_len`` inclusive.
 
     Returns
     -------
@@ -138,17 +140,14 @@ def seq_missing(
     if feature_idx is not None:
         assert isinstance(feature_idx, list), f"`feature_idx` must be type of list, but got {type(feature_idx)}"
 
-        assert max(feature_idx) <= n_features, (
-            f"values in `feature_idx` must be <= {n_features}, but got {max(feature_idx)}"
-        )
+        if not feature_idx or min(feature_idx) < 0 or max(feature_idx) >= n_features:
+            raise ValueError(f"`feature_idx` must contain start indices in [0, {n_features - 1}]")
 
     if step_idx is not None:
         assert isinstance(step_idx, list), f"`step_idx` must be type of list, but got {type(step_idx)}"
 
-        assert max(step_idx) <= n_steps, f"values in `step_idx` must be <= {n_steps}, but got {max(step_idx)}"
-        assert n_steps - max(step_idx) >= seq_len, (
-            f"n_steps - max(step_idx) must be >= seq_len, but got {n_steps - max(step_idx)}"
-        )
+        if not step_idx or min(step_idx) < 0 or max(step_idx) > n_steps - seq_len:
+            raise ValueError(f"`step_idx` must contain start indices in [0, {n_steps - seq_len}]")
     else:
         step_idx = list(range(n_steps - seq_len + 1))
 

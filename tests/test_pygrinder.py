@@ -149,6 +149,40 @@ class TestPyGrinder(unittest.TestCase):
         n_left_observations = (~torch.isnan(X_with_rdo)).sum()
         assert n_left_observations == n_observations - n_rdo
 
+    def test_missing_start_indices_out_of_bounds(self):
+        # An invalid start can otherwise point into a neighboring feature or
+        # sample once the input is flattened.
+        data = np.zeros((2, 4, 3))
+        cases = [
+            (seq_missing, {"p": 0.5, "seq_len": 2}, 3),
+            (block_missing, {"factor": 1 / 3, "block_len": 2, "block_width": 2}, 2),
+        ]
+        for x in (data, torch.from_numpy(data.copy())):
+            for mask, kwargs, first_invalid_feature in cases:
+                for features in ([], [-1], [first_invalid_feature], [0, first_invalid_feature]):
+                    with self.subTest(backend=type(x), mask=mask.__name__, features=features):
+                        with self.assertRaisesRegex(ValueError, "feature_idx"):
+                            mask(x, **kwargs, feature_idx=features)
+                for steps in ([], [-1], [0, 3]):
+                    with self.subTest(backend=type(x), mask=mask.__name__, steps=steps):
+                        with self.assertRaisesRegex(ValueError, "step_idx"):
+                            mask(x, **kwargs, step_idx=steps)
+
+    def test_missing_last_valid_start(self):
+        # A single possible start and a hit rate of 1 make the mask deterministic.
+        data = np.zeros((2, 4, 3))
+        data[0, 0, 0] = np.nan
+        for x in (data.copy(), torch.from_numpy(data.copy())):
+            seq = seq_missing(x, p=0.5, seq_len=2, feature_idx=[2], step_idx=[2])
+            expected = data.copy()
+            expected[:, 2:, 2] = np.nan
+            np.testing.assert_array_equal(np.asarray(seq), expected)
+
+            block = block_missing(x, factor=1 / 3, block_len=2, block_width=2, feature_idx=[1], step_idx=[2])
+            expected[:, 2:, 1:] = np.nan
+            np.testing.assert_array_equal(np.asarray(block), expected)
+            np.testing.assert_array_equal(np.asarray(x), data)
+
     def test_4_seq_missing(self):
         n_samples, n_steps, n_features = 128, 24, 10
         X = np.random.randn(n_samples, n_steps, n_features)
