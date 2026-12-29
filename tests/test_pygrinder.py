@@ -131,6 +131,27 @@ class TestPyGrinder(unittest.TestCase):
         test_pvalue = mcar_little_test(X_with_nan.numpy().reshape(128, -1))
         print(f"MCAR Little test p_value for MNAR_Non_Uniform_Masking_not_return_masks: {test_pvalue}")
 
+    def test_2_mnar_x_with_originally_missing_values(self):
+        rng = np.random.default_rng(0)
+        X = rng.normal(loc=5, size=(32, 24, 4))
+        X[rng.random(X.shape) < 0.2] = np.nan
+        X[0, :, 0] = np.nan  # one variable that is never observed
+
+        for offset in (0, 0.5):
+            with np.errstate(invalid="ignore"):
+                expected = X.copy()
+                for sample in expected:
+                    for i in range(sample.shape[1]):
+                        series = sample[:, i]
+                        observed = series[~np.isnan(series)]
+                        if len(observed) > 0:
+                            series[series > observed.mean() + offset * observed.std()] = np.nan
+
+            original = X.copy()
+            np.testing.assert_array_equal(mnar_x(X, offset=offset), expected)
+            np.testing.assert_array_equal(mnar_x(torch.from_numpy(X), offset=offset).numpy(), expected)
+            np.testing.assert_array_equal(X, original)
+
     def test_3_rdo(self):
         X = np.random.randn(128, 10, 36)
         X_with_missing = mcar(
